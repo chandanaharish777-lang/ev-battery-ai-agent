@@ -56,14 +56,17 @@ res_in = 0.01500
 # 5. EXECUTE AUTOMATED REAL-TIME STREAM INTERACTION IF CLICKED
 if trigger_sim:
     telemetry_stages = [
-        {"v": 3.80, "i": 15.0, "t": 32.0, "r": 0.01200, "log": "Initial Phase: Safe ambient charging profile active."},
-        {"v": 3.65, "i": 45.0, "t": 48.0, "r": 0.04500, "log": "Fast Charging Phase: Rapid current ramp up."},
-        {"v": 3.20, "i": 55.0, "t": 56.0, "r": 0.09500, "log": "Thermal Event Phase: Critical core temperature spike!"}
+        {"v": 3.80, "i": 15.0, "t": 32.0, "r": 0.01200, "log": "Phase 1: Safe ambient charging profile active. Scanning cell geometry baseline..."},
+        {"v": 3.65, "i": 45.0, "t": 48.0, "r": 0.04500, "log": "Phase 2: Fast Charging Active. High current load detected, internal resistance scaling up..."},
+        {"v": 3.20, "i": 55.0, "t": 56.0, "r": 0.09500, "log": "Phase 3: Critical Thermal Acceleration Event! Bypassing ML layers for emergency override..."}
     ]
     
-    # Create containers for main view animation overrides
+    # Create empty containers for main view animation overrides
     main_alert_holder = st.empty()
     main_chart_holder = st.empty()
+    
+    # Initialize your new custom animated loading widgets inside the sidebar panel
+    progress_bar_holder = st.sidebar.progress(0)
     
     for idx, stage in enumerate(telemetry_stages):
         voltage_in = stage["v"]
@@ -71,8 +74,12 @@ if trigger_sim:
         temp_in = stage["t"]
         res_in = stage["r"]
         
-        # Repaint Sidebar Placeholders Live
-        telemetry_status_box.warning(f"📡 Streaming IoT Packet {idx + 1}/3...\n\n*{stage['log']}*")
+        # Dynamic calculation to translate index into a clean percentage bar scale
+        progress_percentage = int(((idx + 1) / len(telemetry_stages)) * 100)
+        progress_bar_holder.progress(progress_percentage, text=f"📡 Ingesting Telemetry Frame {idx + 1}/3 ({progress_percentage}%)")
+        
+        # Repaint Sidebar Meters Live
+        telemetry_status_box.info(f"📊 **System Status:**\n\n_{stage['log']}_")
         v_holder.metric("Cell Voltage (V)", f"{voltage_in:.2f} V")
         i_holder.metric("Pack Current (A)", f"{current_in:.1f} A")
         t_holder.metric("Cell Temperature (°C)", f"{temp_in:.1f} °C")
@@ -90,7 +97,7 @@ if trigger_sim:
             final_agent_decision = 1
             mitigation_reason = "🚨 OVERRIDE TRIP: Hardware boundary threshold exception! Core temperature exceeds 52.0°C."
         else:
-            final_agent_decision = ai_raw_prediction[0]
+            final_agent_decision = ai_raw_prediction
             mitigation_reason = "🤖 AI INSIGHT: Environmental parameters processed within model safety limits."
             
         # Animate Main Interface Cards inside the wrapper slot
@@ -121,7 +128,11 @@ if trigger_sim:
                 st.line_chart(data=chart_data, x='Cycle', y='Drop', color='#ff7f0e')
                 
         time.sleep(2.5) # Wait 2.5 seconds to watch numbers scale before next run
-    telemetry_status_box.success("✅ Stream complete. Dashboard returned to control status.")
+    
+    # Remove the progress loading widget cleanly once the packet streaming loop finishes
+    progress_bar_holder.empty()
+    telemetry_status_box.success("✅ IoT Telemetry stream loop complete. Core pipeline synced.")
+
 
 # 6. RENDER STANDARD FALLBACK UI WIDGETS IF STREAM IS IDLE
 else:
